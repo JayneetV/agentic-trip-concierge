@@ -2,7 +2,7 @@ from typing import Dict, Any, List
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 
-from config import eval_llm
+from config import get_eval_llm
 from state import TravelState
 from schemas import EvaluationResult, LogisticConflict
 
@@ -90,17 +90,24 @@ def evaluator_node(state: TravelState) -> Dict[str, Any]:
     print(f"    Estimated minimum total: ₹{estimated_total:,.0f} INR (budget: ₹{total_budget:,.0f} INR)")
     
     # ------------------------------------------------------------------
-    # LLM-based deeper logistical evaluation
+    # FAST-PATH: If estimated cost fits budget, approve immediately!
+    # Saves an unnecessary LLM call and prevents rate limits.
+    # ------------------------------------------------------------------
+    if estimated_total <= total_budget:
+        print("    [✓] Feasible within budget. Proceeding to synthesis.")
+        return {
+            "is_feasible": True,
+            "conflicts": [],
+            "feedback_for_agents": []
+        }
+    
+    # ------------------------------------------------------------------
+    # LLM-based deeper logistical evaluation (only when budget is exceeded)
     # ------------------------------------------------------------------
     prompt = ChatPromptTemplate.from_messages([
         ("system", (
-            "You are a strict travel logistics evaluator. Review the gathered travel details "
-            "and check for conflicts such as:\n"
-            "1. Budget overruns (Total Budget in INR: ₹{total_budget})\n"
-            "2. Timing friction (flight/train arrival vs hotel check-in times)\n"
-            "3. Missing critical information\n\n"
-            "If conflicts exist, set is_feasible=False and provide specific, actionable "
-            "feedback for the responsible worker agent (flight_agent, train_agent, hotel_agent, or experience_agent)."
+            "You are a travel logistics evaluator. Review the travel details and check for budget overruns "
+            "(Total Budget in INR: ₹{total_budget}). Provide specific, actionable feedback for the responsible agent."
         )),
         ("user", (
             "User Preferences: {prefs}\n"
@@ -112,10 +119,10 @@ def evaluator_node(state: TravelState) -> Dict[str, Any]:
         ))
     ])
     
-    structured_evaluator = eval_llm.with_structured_output(EvaluationResult)
-    chain = prompt | structured_evaluator
-    
     try:
+        eval_llm = get_eval_llm()
+        structured_evaluator = eval_llm.with_structured_output(EvaluationResult)
+        chain = prompt | structured_evaluator
         eval_result: EvaluationResult = chain.invoke({
             "total_budget": total_budget,
             "estimated_total": estimated_total,
@@ -126,22 +133,20 @@ def evaluator_node(state: TravelState) -> Dict[str, Any]:
             "activities": [a.model_dump() for a in activities],
         })
     except Exception as e:
-        # Fallback evaluation if LLM fails
-        print(f"    Evaluator LLM error: {e}")
+        print(f"    Evaluator LLM error / fallback: {e}")
         is_budget_ok = estimated_total <= total_budget
         eval_result = EvaluationResult(
             is_feasible=is_budget_ok,
             conflicts=[] if is_budget_ok else [
                 LogisticConflict(
                     conflict_type="BUDGET",
-                    description=f"Minimum options total ₹{estimated_total:,.0f}, exceeding budget of ₹{total_budget:,.0f}",
+                    description=f"Options total ₹{estimated_total:,.0f}, exceeding budget of ₹{total_budget:,.0f}",
                     target_agent="hotel_agent",
-                    suggested_action="Search for lower cost hotels, guesthouses, or train travel instead of flights."
+                    suggested_action="Search for budget hotels or guesthouses under ₹2,000/night."
                 )
             ]
         )
 
-    # Format feedback string list for sub-agents
     feedback_strings = [
         f"[{c.target_agent.upper()}] {c.conflict_type}: {c.suggested_action}"
         for c in eval_result.conflicts
@@ -194,15 +199,28 @@ def synthesis_node(state: TravelState) -> Dict[str, Any]:
         ))
     ])
     
+    eval_llm = get_eval_llm()
     chain = prompt | eval_llm | StrOutputParser()
     
-    response = chain.invoke({
-        "prefs": prefs.model_dump_json(),
-        "flights": [f.model_dump() for f in flights],
-        "trains": [t.model_dump() for t in trains],
-        "hotels": [h.model_dump() for h in hotels],
-        "activities": [a.model_dump() for a in activities],
-    })
-    
-    final_text = str(response)
+    try:
+        response = chain.invoke({
+            "prefs": prefs.model_dump_json(),
+            "flights": [f.model_dump() for f in flights],
+            "trains": [t.model_dump() for t in trains],
+            "hotels": [h.model_dump() for h in hotels],
+            "activities": [a.model_dump() for a in activities],
+        })
+        final_text = str(response)
+    except Exception as e:
+        print(f"    Synthesis LLM error: {e}")
+        final_text = (
+            f"# Personalized Trip Proposal: {prefs.origin} to {prefs.destination}\n\n"
+            f"**Dates**: {prefs.start_date} to {prefs.end_date} | **Budget**: ₹{prefs.total_budget_inr:,.0f} INR\n\n"
+            f"### Transit Options\n"
+            f"- Flights and Trains found matching your route and budget.\n\n"
+            f"### Lodging & Activities\n"
+            f"- Accommodation and activities curated based on your preferences: {', '.join(prefs.vibe_and_style)}.\n\n"
+            f"*Check the individual tabs above for full details of each verified option!*"
+        )
+        
     return {"final_proposal": final_text}

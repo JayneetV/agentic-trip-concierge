@@ -1,6 +1,7 @@
+import time
 from typing import Dict, Any
 
-from config import llm
+from config import get_llm
 from state import TravelState
 from schemas import FlightOption, TrainOption, HotelOption, ActivityOption
 from tools import search_flights_tool, search_trains_tool, search_hotels_tool, search_activities_tool
@@ -87,7 +88,7 @@ def flight_agent_node(state: TravelState) -> Dict[str, Any]:
     )
     
     parsed_flights = parse_search_results_with_llm(
-        llm=llm,
+        llm=get_llm(),
         target_schema=FlightOption,
         raw_search_text=raw_search,
         context_prompt=context
@@ -105,6 +106,7 @@ def train_agent_node(state: TravelState) -> Dict[str, Any]:
     Sub-agent responsible for finding train routes and options (IRCTC/Express/Rajdhani/etc).
     All prices in INR (Rupees).
     """
+    time.sleep(0.2)  # Micro-stagger to avoid parallel burst rate-limits
     prefs = state["user_prefs"]
     existing = state.get("train_options", [])
     feedback = [f for f in state.get("feedback_for_agents", []) if "train" in f.lower()]
@@ -129,7 +131,7 @@ def train_agent_node(state: TravelState) -> Dict[str, Any]:
     )
     
     parsed_trains = parse_search_results_with_llm(
-        llm=llm,
+        llm=get_llm(),
         target_schema=TrainOption,
         raw_search_text=raw_search,
         context_prompt=context
@@ -147,6 +149,7 @@ def hotel_agent_node(state: TravelState) -> Dict[str, Any]:
     Sub-agent responsible for finding hotels, checking walkability and check-in times.
     All prices in INR (Rupees).
     """
+    time.sleep(0.4)  # Micro-stagger to avoid parallel burst rate-limits
     prefs = state["user_prefs"]
     existing = state.get("hotel_options", [])
     feedback = [f for f in state.get("feedback_for_agents", []) if "hotel" in f.lower() or "lodging" in f.lower()]
@@ -172,7 +175,7 @@ def hotel_agent_node(state: TravelState) -> Dict[str, Any]:
     )
     
     parsed_hotels = parse_search_results_with_llm(
-        llm=llm,
+        llm=get_llm(),
         target_schema=HotelOption,
         raw_search_text=raw_search,
         context_prompt=context
@@ -190,6 +193,7 @@ def experience_agent_node(state: TravelState) -> Dict[str, Any]:
     Sub-agent responsible for finding activities, events, and checking indoor/outdoor suitabilities.
     All prices in INR (Rupees).
     """
+    time.sleep(0.6)  # Micro-stagger to avoid parallel burst rate-limits
     prefs = state["user_prefs"]
     existing = state.get("activity_options", [])
     feedback = [f for f in state.get("feedback_for_agents", []) if "activity" in f.lower() or "experience" in f.lower()]
@@ -214,7 +218,7 @@ def experience_agent_node(state: TravelState) -> Dict[str, Any]:
     )
     
     parsed_activities = parse_search_results_with_llm(
-        llm=llm,
+        llm=get_llm(),
         target_schema=ActivityOption,
         raw_search_text=raw_search,
         context_prompt=context
