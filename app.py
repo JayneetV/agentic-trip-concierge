@@ -47,37 +47,56 @@ st.markdown("""
 st.markdown('<div class="main-header">✈️ Autonomous Multi-Agent Trip Concierge</div>', unsafe_allow_html=True)
 st.markdown('<div class="sub-header">Powered by LangGraph multi-agent orchestration for Flights, Trains, Hotels, & Activities with automated budget & feasibility evaluation.</div>', unsafe_allow_html=True)
 
-# Sidebar - Settings & Keys
+# Sidebar - Settings & Keys (Isolated per user session)
 with st.sidebar:
     st.header("⚙️ Configuration")
     
-    current_provider = os.getenv("LLM_PROVIDER", "groq").lower()
+    if "session_provider" not in st.session_state:
+        st.session_state["session_provider"] = "gemini"
+    if "session_tavily" not in st.session_state:
+        st.session_state["session_tavily"] = ""
+    if "session_groq" not in st.session_state:
+        st.session_state["session_groq"] = ""
+    if "session_gemini" not in st.session_state:
+        st.session_state["session_gemini"] = ""
+
     selected_provider = st.selectbox(
         "🧠 LLM Provider",
-        options=["groq", "gemini"],
-        index=0 if current_provider == "groq" else 1,
+        options=["gemini", "groq"],
+        index=0 if st.session_state["session_provider"] == "gemini" else 1,
         help="Select which AI model provider to use"
     )
-    os.environ["LLM_PROVIDER"] = selected_provider
+    st.session_state["session_provider"] = selected_provider
 
-    # API Key status check
-    groq_key = os.getenv("GROQ_API_KEY", "")
-    gemini_key = os.getenv("GEMINI_API_KEY", "")
-    tavily_key = os.getenv("TAVILY_API_KEY", "")
-    
-    with st.expander("🔑 API Keys", expanded=(not tavily_key or (selected_provider == "groq" and not groq_key) or (selected_provider == "gemini" and not gemini_key))):
-        user_tavily = st.text_input("Tavily API Key", value=tavily_key, type="password", help="For live web travel search")
-        if user_tavily:
-            os.environ["TAVILY_API_KEY"] = user_tavily
+    # Notice ensuring multi-user privacy
+    with st.expander("🔑 Session API Keys", expanded=True):
+        st.caption("🔒 *Keys entered here are isolated to your active browser session and are never exposed or shared with other visitors.*")
+        
+        user_tavily = st.text_input(
+            "Tavily API Key",
+            value=st.session_state["session_tavily"],
+            type="password",
+            placeholder="tvly-...",
+            help="For live web travel search"
+        )
+        st.session_state["session_tavily"] = user_tavily.strip()
             
         if selected_provider == "groq":
-            user_groq = st.text_input("Groq API Key", value=groq_key, type="password")
-            if user_groq:
-                os.environ["GROQ_API_KEY"] = user_groq
+            user_groq = st.text_input(
+                "Groq API Key",
+                value=st.session_state["session_groq"],
+                type="password",
+                placeholder="gsk_..."
+            )
+            st.session_state["session_groq"] = user_groq.strip()
         else:
-            user_gemini = st.text_input("Gemini API Key", value=gemini_key, type="password")
-            if user_gemini:
-                os.environ["GEMINI_API_KEY"] = user_gemini
+            user_gemini = st.text_input(
+                "Gemini API Key",
+                value=st.session_state["session_gemini"],
+                type="password",
+                placeholder="AIza..."
+            )
+            st.session_state["session_gemini"] = user_gemini.strip()
             
     st.divider()
     st.markdown("### ℹ️ About")
@@ -123,10 +142,17 @@ with st.form("trip_request_form"):
 
 # Trip execution handler
 if submit_button:
-    if not os.getenv("TAVILY_API_KEY"):
-        st.error("⚠️ Please configure `TAVILY_API_KEY` in your environment or sidebar to allow search agents to find real-time travel options.")
-    elif not os.getenv("GROQ_API_KEY") and not os.getenv("GEMINI_API_KEY"):
-        st.error("⚠️ Please configure `GROQ_API_KEY` or `GEMINI_API_KEY` to run LLM sub-agents.")
+    # Resolve keys for this session (session input or fallback server env)
+    active_tavily = st.session_state.get("session_tavily") or os.getenv("TAVILY_API_KEY", "")
+    active_gemini = st.session_state.get("session_gemini") or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY", "")
+    active_groq = st.session_state.get("session_groq") or os.getenv("GROQ_API_KEY", "")
+
+    if not active_tavily:
+        st.error("⚠️ Please provide a `TAVILY_API_KEY` in the sidebar to enable web search for travel options.")
+    elif selected_provider == "groq" and not active_groq:
+        st.error("⚠️ Please provide a `GROQ_API_KEY` in the sidebar to run Groq sub-agents.")
+    elif selected_provider == "gemini" and not active_gemini:
+        st.error("⚠️ Please provide a `GEMINI_API_KEY` in the sidebar to run Gemini sub-agents.")
     elif start_date >= end_date:
         st.error("⚠️ Departure date must be before Return date.")
     else:
@@ -143,6 +169,14 @@ if submit_button:
             vibe_and_style=all_vibes
         )
 
+        # Isolated credentials passed directly through graph state
+        session_keys = {
+            "provider": selected_provider,
+            "tavily_key": active_tavily,
+            "gemini_key": active_gemini,
+            "groq_key": active_groq,
+        }
+
         initial_state = {
             "user_prefs": user_request,
             "search_queries": None,
@@ -154,7 +188,8 @@ if submit_button:
             "is_feasible": False,
             "feedback_for_agents": [],
             "iteration_count": 0,
-            "final_proposal": None
+            "final_proposal": None,
+            "api_keys": session_keys
         }
 
         with st.status("🤖 Multi-Agent Orchestration in progress...", expanded=True) as status:

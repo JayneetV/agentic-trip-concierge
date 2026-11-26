@@ -31,3 +31,6 @@ class TravelState(TypedDict):
     
     # 4. Final Output Proposal
     final_proposal: Optional[str]
+
+    # 5. Session-Scoped API Credentials (isolated per browser session, never shared across devices)
+    api_keys: Optional[Dict[str, str]]

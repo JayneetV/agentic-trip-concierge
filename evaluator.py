@@ -120,7 +120,8 @@ def evaluator_node(state: TravelState) -> Dict[str, Any]:
     ])
     
     try:
-        eval_llm = get_eval_llm()
+        api_keys = state.get("api_keys", {})
+        eval_llm = get_eval_llm(api_keys=api_keys)
         structured_evaluator = eval_llm.with_structured_output(EvaluationResult)
         chain = prompt | structured_evaluator
         eval_result: EvaluationResult = chain.invoke({
@@ -199,7 +200,8 @@ def synthesis_node(state: TravelState) -> Dict[str, Any]:
         ))
     ])
     
-    eval_llm = get_eval_llm()
+    api_keys = state.get("api_keys", {})
+    eval_llm = get_eval_llm(api_keys=api_keys)
     chain = prompt | eval_llm | StrOutputParser()
     
     try:

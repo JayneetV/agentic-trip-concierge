@@ -61,13 +61,14 @@ def replan_node(state: TravelState) -> Dict[str, Any]:
 def flight_agent_node(state: TravelState) -> Dict[str, Any]:
     """
     Sub-agent responsible for finding suitable flights, taking feedback into account.
-    All prices in INR (Rupees).
+    Uses session-scoped API credentials.
     """
     prefs = state["user_prefs"]
+    api_keys = state.get("api_keys", {}) or {}
+    tavily_key = api_keys.get("tavily_key")
     existing = state.get("flight_options", [])
     feedback = [f for f in state.get("feedback_for_agents", []) if "flight" in f.lower()]
     
-    # If we already have options and no feedback targets flights, preserve existing to save API quota
     if existing and not feedback:
         print("    [Flight agent] Reusing existing flight options (no flight conflicts).")
         return {"flight_options": existing}
@@ -77,7 +78,8 @@ def flight_agent_node(state: TravelState) -> Dict[str, Any]:
     raw_search = search_flights_tool(
         origin=prefs.origin,
         destination=prefs.destination,
-        date=prefs.start_date
+        date=prefs.start_date,
+        api_key=tavily_key
     )
     
     context = (
@@ -88,7 +90,7 @@ def flight_agent_node(state: TravelState) -> Dict[str, Any]:
     )
     
     parsed_flights = parse_search_results_with_llm(
-        llm=get_llm(),
+        llm=get_llm(api_keys=api_keys),
         target_schema=FlightOption,
         raw_search_text=raw_search,
         context_prompt=context
@@ -104,10 +106,12 @@ def flight_agent_node(state: TravelState) -> Dict[str, Any]:
 def train_agent_node(state: TravelState) -> Dict[str, Any]:
     """
     Sub-agent responsible for finding train routes and options (IRCTC/Express/Rajdhani/etc).
-    All prices in INR (Rupees).
+    Uses session-scoped API credentials.
     """
     time.sleep(0.2)  # Micro-stagger to avoid parallel burst rate-limits
     prefs = state["user_prefs"]
+    api_keys = state.get("api_keys", {}) or {}
+    tavily_key = api_keys.get("tavily_key")
     existing = state.get("train_options", [])
     feedback = [f for f in state.get("feedback_for_agents", []) if "train" in f.lower()]
     
@@ -120,7 +124,8 @@ def train_agent_node(state: TravelState) -> Dict[str, Any]:
     raw_search = search_trains_tool(
         origin=prefs.origin,
         destination=prefs.destination,
-        date=prefs.start_date
+        date=prefs.start_date,
+        api_key=tavily_key
     )
     
     context = (
@@ -131,7 +136,7 @@ def train_agent_node(state: TravelState) -> Dict[str, Any]:
     )
     
     parsed_trains = parse_search_results_with_llm(
-        llm=get_llm(),
+        llm=get_llm(api_keys=api_keys),
         target_schema=TrainOption,
         raw_search_text=raw_search,
         context_prompt=context
@@ -147,10 +152,12 @@ def train_agent_node(state: TravelState) -> Dict[str, Any]:
 def hotel_agent_node(state: TravelState) -> Dict[str, Any]:
     """
     Sub-agent responsible for finding hotels, checking walkability and check-in times.
-    All prices in INR (Rupees).
+    Uses session-scoped API credentials.
     """
     time.sleep(0.4)  # Micro-stagger to avoid parallel burst rate-limits
     prefs = state["user_prefs"]
+    api_keys = state.get("api_keys", {}) or {}
+    tavily_key = api_keys.get("tavily_key")
     existing = state.get("hotel_options", [])
     feedback = [f for f in state.get("feedback_for_agents", []) if "hotel" in f.lower() or "lodging" in f.lower()]
     
@@ -164,7 +171,8 @@ def hotel_agent_node(state: TravelState) -> Dict[str, Any]:
         destination=prefs.destination,
         check_in=prefs.start_date,
         check_out=prefs.end_date,
-        vibe=prefs.vibe_and_style
+        vibe=prefs.vibe_and_style,
+        api_key=tavily_key
     )
     
     context = (
@@ -175,7 +183,7 @@ def hotel_agent_node(state: TravelState) -> Dict[str, Any]:
     )
     
     parsed_hotels = parse_search_results_with_llm(
-        llm=get_llm(),
+        llm=get_llm(api_keys=api_keys),
         target_schema=HotelOption,
         raw_search_text=raw_search,
         context_prompt=context
@@ -191,10 +199,12 @@ def hotel_agent_node(state: TravelState) -> Dict[str, Any]:
 def experience_agent_node(state: TravelState) -> Dict[str, Any]:
     """
     Sub-agent responsible for finding activities, events, and checking indoor/outdoor suitabilities.
-    All prices in INR (Rupees).
+    Uses session-scoped API credentials.
     """
     time.sleep(0.6)  # Micro-stagger to avoid parallel burst rate-limits
     prefs = state["user_prefs"]
+    api_keys = state.get("api_keys", {}) or {}
+    tavily_key = api_keys.get("tavily_key")
     existing = state.get("activity_options", [])
     feedback = [f for f in state.get("feedback_for_agents", []) if "activity" in f.lower() or "experience" in f.lower()]
     
@@ -207,7 +217,8 @@ def experience_agent_node(state: TravelState) -> Dict[str, Any]:
     raw_search = search_activities_tool(
         destination=prefs.destination,
         dates=f"{prefs.start_date} to {prefs.end_date}",
-        vibe=prefs.vibe_and_style
+        vibe=prefs.vibe_and_style,
+        api_key=tavily_key
     )
     
     context = (
@@ -218,7 +229,7 @@ def experience_agent_node(state: TravelState) -> Dict[str, Any]:
     )
     
     parsed_activities = parse_search_results_with_llm(
-        llm=get_llm(),
+        llm=get_llm(api_keys=api_keys),
         target_schema=ActivityOption,
         raw_search_text=raw_search,
         context_prompt=context
