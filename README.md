@@ -3,7 +3,7 @@
 ![Python](https://img.shields.io/badge/Python-3.12%2B-blue?logo=python)
 ![LangGraph](https://img.shields.io/badge/Orchestration-LangGraph-orange)
 ![Docker](https://img.shields.io/badge/Container-Docker-2496ED?logo=docker)
-![AWS](https://img.shields.io/badge/Cloud-AWS%20EC2%20Free%20Tier-FF9900?logo=amazon-aws)
+![AWS](https://img.shields.io/badge/Cloud-AWS%20EC2-FF9900?logo=amazon-aws)
 ![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit)
 
 An autonomous multi-agent travel planning and logistics engine powered by **LangGraph** and deployed on **AWS EC2**. It orchestrates parallel sub-agents for flights, trains, hotels, and activities with a **self-correcting evaluation and replanning loop** to synthesize end-to-end trip itineraries.
@@ -52,14 +52,14 @@ An autonomous multi-agent travel planning and logistics engine powered by **Lang
 
 ---
 
-## ☁️ AWS Cloud Production Architecture (Free Tier)
+## ☁️ AWS Cloud Production Architecture
 
 ```
 User Web Browser
       │
       ▼ HTTP (Port 8501)
 ┌────────────────────────────────────────────────────────┐
-│  AWS Cloud (Free Tier)                                │
+│  AWS Cloud (Production EC2)                           │
 │  Amazon EC2 (t2.micro / t3.micro - Ubuntu 24.04 LTS)   │
 │   ├── Physical Memory: 1 GB RAM                        │
 │   ├── Virtual Swap: 2 GB Swapfile (prevents OOM)       │
@@ -82,7 +82,7 @@ User Web Browser
 2. **Multi-Modal Transport**: Simultaneously evaluates both commercial **Flights** and Indian Railways (**Trains** — IRCTC, Rajdhani, Shatabdi, Vande Bharat).
 3. **Resilient Data Extraction**: Two-tier parser with Pydantic structured output and fallback regex JSON extraction.
 4. **Dynamic LLM Layer**: Hot-swap between **Groq** (fast cloud), **Google Gemini 2.0 Flash**, or local **Ollama** without restarting the application.
-5. **AWS Free Tier Optimized**: Fully containerized with Docker and automated Linux swap memory management for 24/7 zero-cost hosting.
+5. **Cloud Resource Optimization**: Fully containerized with Docker and automated Linux virtual memory (swap) management for stable 24/7 deployment on lightweight cloud instances (compatible with AWS Free Tier).
 
 ---
 
@@ -100,7 +100,7 @@ User Web Browser
 | `evaluator.py` | Math & LLM-based feasibility evaluation and final itinerary synthesis. | `evaluator_node`, `synthesis_node` |
 | `parser.py` | Structured Pydantic extraction from raw web search text with regex fallback. | `parse_search_results_with_llm` |
 | `tools.py` | Search query builder and Tavily search integration with offline context fallback. | Search tools |
-| `deploy_aws_freetier.sh` | Automated 1-command deployment script for AWS EC2 Free Tier. | Bash deployment |
+| `deploy_aws_freetier.sh` | Automated 1-command deployment script for AWS EC2 with memory optimization. | Bash deployment |
 
 ---
 
@@ -134,17 +134,17 @@ User Web Browser
 
 ---
 
-## ☁️ AWS Free Tier Deployment (100% Free)
+## ☁️ Cloud Production Deployment (AWS EC2)
 
-Deploy your application to a free **AWS EC2 `t2.micro`** instance in 3 commands:
+Deploy the containerized application to an **AWS EC2** instance (optimized for `t2.micro` / `t3.micro` resource limits) in 3 commands:
 
 ```bash
 # 1. SSH into your EC2 Ubuntu instance
 ssh -i "your-key.pem" ubuntu@<YOUR_EC2_PUBLIC_IP>
 
-# 2. Clone repo and run the automated Free Tier setup script
-git clone <repo-url>
-cd "4 - Agentic-trip-concierge"
+# 2. Clone repo and run the automated setup script
+git clone https://github.com/JayneetV/agentic-trip-concierge.git
+cd agentic-trip-concierge
 chmod +x deploy_aws_freetier.sh
 ./deploy_aws_freetier.sh
 ```
