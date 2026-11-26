@@ -63,7 +63,13 @@ def flight_agent_node(state: TravelState) -> Dict[str, Any]:
     All prices in INR (Rupees).
     """
     prefs = state["user_prefs"]
+    existing = state.get("flight_options", [])
     feedback = [f for f in state.get("feedback_for_agents", []) if "flight" in f.lower()]
+    
+    # If we already have options and no feedback targets flights, preserve existing to save API quota
+    if existing and not feedback:
+        print("    [Flight agent] Reusing existing flight options (no flight conflicts).")
+        return {"flight_options": existing}
     
     print("[>] Flight agent searching...")
     
@@ -100,7 +106,12 @@ def train_agent_node(state: TravelState) -> Dict[str, Any]:
     All prices in INR (Rupees).
     """
     prefs = state["user_prefs"]
+    existing = state.get("train_options", [])
     feedback = [f for f in state.get("feedback_for_agents", []) if "train" in f.lower()]
+    
+    if existing and not feedback:
+        print("    [Train agent] Reusing existing train options (no train conflicts).")
+        return {"train_options": existing}
     
     print("[>] Train agent searching...")
     
@@ -137,7 +148,12 @@ def hotel_agent_node(state: TravelState) -> Dict[str, Any]:
     All prices in INR (Rupees).
     """
     prefs = state["user_prefs"]
-    feedback = [f for f in state.get("feedback_for_agents", []) if "hotel" in f.lower()]
+    existing = state.get("hotel_options", [])
+    feedback = [f for f in state.get("feedback_for_agents", []) if "hotel" in f.lower() or "lodging" in f.lower()]
+    
+    if existing and not feedback:
+        print("    [Hotel agent] Reusing existing hotel options (no hotel conflicts).")
+        return {"hotel_options": existing}
     
     print("[>] Hotel agent searching...")
     
@@ -175,7 +191,12 @@ def experience_agent_node(state: TravelState) -> Dict[str, Any]:
     All prices in INR (Rupees).
     """
     prefs = state["user_prefs"]
+    existing = state.get("activity_options", [])
     feedback = [f for f in state.get("feedback_for_agents", []) if "activity" in f.lower() or "experience" in f.lower()]
+    
+    if existing and not feedback:
+        print("    [Experience agent] Reusing existing activity options (no activity conflicts).")
+        return {"activity_options": existing}
     
     print("[>] Experience agent searching...")
     

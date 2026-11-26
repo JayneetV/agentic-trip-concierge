@@ -20,26 +20,68 @@ LLM_PROVIDER = os.getenv("LLM_PROVIDER", "groq").lower()
 LLM_MODEL = os.getenv("LLM_MODEL", "")
 
 
-def _build_llm():
-    """Construct the primary LLM used by sub-agents and evaluator."""
+"""
+Centralized LLM configuration for the Trip Concierge.
 
-    if LLM_PROVIDER == "gemini":
+Supports dynamic provider switching (Groq / Gemini / Ollama) and lazy
+instantiation so API keys updated at runtime (e.g., in Streamlit UI) are
+immediately respected without requiring a server restart.
+
+Provider priority (reads LLM_PROVIDER from .env, defaults to "groq"):
+  1. "groq"   → ChatGroq  (fast, cloud-hosted, default)
+  2. "gemini" → ChatGoogleGenerativeAI
+  3. "ollama" → ChatOllama (local, slow but private)
+"""
+
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+def get_llm():
+    """Dynamically construct primary LLM based on active environment variables."""
+    provider = os.getenv("LLM_PROVIDER", "groq").lower()
+    model_name = os.getenv("LLM_MODEL", "")
+
+    if provider == "gemini":
         from langchain_google_genai import ChatGoogleGenerativeAI
-        model_name = LLM_MODEL or "gemini-2.0-flash"
-        return ChatGoogleGenerativeAI(model=model_name)
+        return ChatGoogleGenerativeAI(model=model_name or "gemini-2.0-flash")
 
-    if LLM_PROVIDER == "ollama":
+    if provider == "ollama":
         from langchain_ollama import ChatOllama
-        model_name = LLM_MODEL or "gemma4:e2b"
         base_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
-        return ChatOllama(model=model_name, base_url=base_url, format="json")
+        return ChatOllama(model=model_name or "gemma4:e2b", base_url=base_url, format="json")
 
     # Default: Groq
     from langchain_groq import ChatGroq
-    model_name = LLM_MODEL or "openai/gpt-oss-120b"
-    return ChatGroq(model=model_name)
+    return ChatGroq(model=model_name or "openai/gpt-oss-120b")
 
 
-# Shared instances — import these in agents.py & evaluator.py
-llm = _build_llm()
-eval_llm = _build_llm()
+def get_eval_llm():
+    """Dynamically construct evaluator LLM based on active environment variables."""
+    return get_llm()
+
+
+class _DynamicLLMProxy:
+    """Proxy object that resolves to the current LLM at call-time."""
+    def __getattr__(self, name):
+        return getattr(get_llm(), name)
+
+    def with_structured_output(self, *args, **kwargs):
+        return get_llm().with_structured_output(*args, **kwargs)
+
+    def invoke(self, *args, **kwargs):
+        return get_llm().invoke(*args, **kwargs)
+
+    def __or__(self, other):
+        return get_llm().__or__(other)
+
+    def __ror__(self, other):
+        return get_llm().__ror__(other)
+
+
+# Backwards-compatible shared instances that resolve dynamically
+llm = _DynamicLLMProxy()
+eval_llm = _DynamicLLMProxy()
+

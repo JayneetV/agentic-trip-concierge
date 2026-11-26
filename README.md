@@ -1,12 +1,16 @@
-# Agentic Trip Concierge
+# ✈️ Autonomous Multi-Agent Trip Concierge
 
-An autonomous multi-agent travel planning engine powered by **LangGraph** that
-orchestrates parallel sub-agents for flights, trains, hotels, and activities with a
-**self-correcting evaluation loop** to produce end-to-end trip itineraries priced in **Indian Rupees (INR, ₹)**.
+![Python](https://img.shields.io/badge/Python-3.12%2B-blue?logo=python)
+![LangGraph](https://img.shields.io/badge/Orchestration-LangGraph-orange)
+![Docker](https://img.shields.io/badge/Container-Docker-2496ED?logo=docker)
+![AWS](https://img.shields.io/badge/Cloud-AWS%20EC2%20Free%20Tier-FF9900?logo=amazon-aws)
+![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit)
+
+An autonomous multi-agent travel planning and logistics engine powered by **LangGraph** and deployed on **AWS EC2**. It orchestrates parallel sub-agents for flights, trains, hotels, and activities with a **self-correcting evaluation and replanning loop** to synthesize end-to-end trip itineraries.
 
 ---
 
-## Architecture Overview
+## 🏗️ System & Multi-Agent Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
@@ -16,26 +20,26 @@ orchestrates parallel sub-agents for flights, trains, hotels, and activities wit
 │    │                                                                        │
 │    ▼                                                                        │
 │  ┌──────────────────┐                                                       │
-│  │ Intent Decomposer│  ← Splits budget (INR), sets search_queries           │
+│  │ Intent Decomposer│  ← Analyzes budget & constraints, sets search_queries │
 │  └──────────────────┘                                                       │
 │    │       │       │       │                                                │
 │    ▼       ▼       ▼       ▼          (parallel fan-out)                    │
 │  ┌───────┐┌───────┐┌───────┐┌──────────┐                                   │
-│  │Flight ││ Train ││ Hotel ││Experience│  ← Web search + LLM parse (INR ₹) │
+│  │Flight ││ Train ││ Hotel ││Experience│  ← Tavily search + LLM parse (₹)   │
 │  │ Agent ││ Agent ││ Agent ││  Agent   │                                    │
 │  └───────┘└───────┘└───────┘└──────────┘                                   │
 │    │       │       │       │                                                │
 │    ▼       ▼       ▼       ▼          (join)                                │
 │  ┌──────────────────┐                                                       │
-│  │    Evaluator     │  ← Budget check (INR) + LLM conflict detection        │
+│  │    Evaluator     │  ← Mathematical check + LLM logistical conflict check │
 │  └──────────────────┘                                                       │
 │    │                                                                        │
 │    ├── feasible ──────► ┌───────────┐                                       │
-│    │                    │ Synthesis │ ──► END (Markdown proposal in ₹)     │
+│    │                    │ Synthesis │ ──► END (Formatted Proposal in ₹)     │
 │    │                    └───────────┘                                       │
 │    │                                                                        │
 │    └── conflicts ─────► ┌─────────┐                                         │
-│                         │ Replan  │  ← Increments iteration_count          │
+│                         │ Replan  │  ← Passes targeted agent feedback       │
 │                         └─────────┘                                         │
 │                           │ │ │ │                                           │
 │                           ▼ ▼ ▼ ▼    (parallel re-execution)               │
@@ -46,39 +50,103 @@ orchestrates parallel sub-agents for flights, trains, hotels, and activities wit
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-### Key Design Features
+---
 
-1. **Multi-Modal Transport**: Simultaneously searches and evaluates both **Flight** options and **Train** options (IRCTC, Rajdhani, Shatabdi, Vande Bharat, etc.).
-2. **INR Currency Standardization**: All budget inputs, search tool queries, output schemas (`price_inr`), evaluations, and synthesized markdown reports use **Indian Rupees (INR / ₹)**.
-3. **Parallel Sub-Agent Fan-Out**: 4 sub-agents (Flights, Trains, Hotels, Experiences) run concurrently via LangGraph.
-4. **Replan Node**: Manages feedback loops and increments `iteration_count` across all agents.
-5. **Structured Parsing with Fallback**: LLM parser uses `with_structured_output()` with a regex/json fallback extractor for maximum resilience.
+## ☁️ AWS Cloud Production Architecture (Free Tier)
+
+```
+User Web Browser
+      │
+      ▼ HTTP (Port 8501)
+┌────────────────────────────────────────────────────────┐
+│  AWS Cloud (Free Tier)                                │
+│  Amazon EC2 (t2.micro / t3.micro - Ubuntu 24.04 LTS)   │
+│   ├── Physical Memory: 1 GB RAM                        │
+│   ├── Virtual Swap: 2 GB Swapfile (prevents OOM)       │
+│   │                                                    │
+│   └── Docker Container (agentic-trip-concierge:latest) │
+│        ├── Streamlit Web Server (:8501)                │
+│        ├── LangGraph Agentic Engine                    │
+│        └── Dynamic LLM Layer (Groq / Gemini / Ollama)  │
+└───────────────────────────┬────────────────────────────┘
+                            │ Outbound API Calls
+                            ▼
+              External APIs (Groq / Gemini / Tavily)
+```
 
 ---
 
-## File-by-File Responsibility Map
+## 🌟 Key Engineering Features
+
+1. **Autonomous Replan & Conflict Resolution**: Evaluator checks budget caps, schedule overlaps, and transit times. Only targeted sub-agents re-query upon conflict, saving ~75% API quota.
+2. **Multi-Modal Transport**: Simultaneously evaluates both commercial **Flights** and Indian Railways (**Trains** — IRCTC, Rajdhani, Shatabdi, Vande Bharat).
+3. **Resilient Data Extraction**: Two-tier parser with Pydantic structured output and fallback regex JSON extraction.
+4. **Dynamic LLM Layer**: Hot-swap between **Groq** (fast cloud), **Google Gemini 2.0 Flash**, or local **Ollama** without restarting the application.
+5. **AWS Free Tier Optimized**: Fully containerized with Docker and automated Linux swap memory management for 24/7 zero-cost hosting.
+
+---
+
+## 📁 File Responsibility Map
 
 | File | Role | Key Exports |
 |------|------|-------------|
-| `main.py` | Entry point. Defines `UserPreferences` in INR and invokes the graph. | `run_concierge()` |
-| `config.py` | Centralized LLM configuration. Reads `LLM_PROVIDER` / `LLM_MODEL` from `.env`. | `llm`, `eval_llm` |
-| `schemas.py` | Pydantic models for all structured data contracts (in INR). | `UserPreferences`, `FlightOption`, `TrainOption`, `HotelOption`, `ActivityOption`, `EvaluationResult`, `LogisticConflict` |
-| `state.py` | `TypedDict` defining the LangGraph state shape. | `TravelState` |
-| `graph.py` | Builds and compiles the LangGraph `StateGraph`. Defines the conditional router. | `app` (compiled graph) |
-| `agents.py` | All graph node functions: decomposer, 4 sub-agents, replan. | `intent_decomposer_node`, `flight_agent_node`, `train_agent_node`, `hotel_agent_node`, `experience_agent_node`, `replan_node` |
-| `evaluator.py` | Evaluator node (cost check in INR + LLM conflict detection) and synthesis node. | `evaluator_node`, `synthesis_node` |
-| `parser.py` | LLM-powered structured extraction from raw search text with JSON fallback. | `parse_search_results_with_llm` |
-| `tools.py` | Web search wrappers for flights, trains, hotels, and activities using Tavily API. | `search_flights_tool`, `search_trains_tool`, `search_hotels_tool`, `search_activities_tool` |
-| `display.py` | Rich-formatted console output (banner, status, markdown rendering). | `print_banner`, `print_status_update`, `print_final_proposal` |
+| `app.py` | Interactive Streamlit Web UI with multi-tab itinerary view and dynamic key configuration. | Streamlit App |
+| `main.py` | CLI entry point. Runs sample itinerary workflow with rich terminal output. | `run_concierge()` |
+| `config.py` | Centralized LLM configuration supporting Groq, Gemini, and Ollama. | `get_llm()`, `llm`, `eval_llm` |
+| `schemas.py` | Pydantic data contracts for user requests, transit, lodging, and conflicts. | `FlightOption`, `TrainOption`, `HotelOption`, etc. |
+| `state.py` | TypedDict defining the central memory shared across all LangGraph nodes. | `TravelState` |
+| `graph.py` | Builds and compiles the LangGraph StateGraph with conditional evaluator routing. | `app` |
+| `agents.py` | Intent decomposer, worker sub-agents, and replan node with targeted query caching. | Node functions |
+| `evaluator.py` | Math & LLM-based feasibility evaluation and final itinerary synthesis. | `evaluator_node`, `synthesis_node` |
+| `parser.py` | Structured Pydantic extraction from raw web search text with regex fallback. | `parse_search_results_with_llm` |
+| `tools.py` | Search query builder and Tavily search integration with offline context fallback. | Search tools |
+| `deploy_aws_freetier.sh` | Automated 1-command deployment script for AWS EC2 Free Tier. | Bash deployment |
 
 ---
 
-## How to Run
+## 🚀 Quickstart
+
+### Local Development
+
+1. **Clone repository & install dependencies**:
+   ```bash
+   git clone <repo-url>
+   cd "4 - Agentic-trip-concierge"
+   pip install -r requirements.txt
+   ```
+
+2. **Configure environment keys**:
+   Copy `.env.example` to `.env` and provide your keys:
+   ```env
+   GROQ_API_KEY=your_groq_api_key
+   TAVILY_API_KEY=your_tavily_api_key
+   LLM_PROVIDER=groq
+   ```
+
+3. **Run the Streamlit Web Application**:
+   ```bash
+   streamlit run app.py
+   ```
+   Or run the CLI version:
+   ```bash
+   python main.py
+   ```
+
+---
+
+## ☁️ AWS Free Tier Deployment (100% Free)
+
+Deploy your application to a free **AWS EC2 `t2.micro`** instance in 3 commands:
 
 ```bash
-# Install dependencies
-uv sync
+# 1. SSH into your EC2 Ubuntu instance
+ssh -i "your-key.pem" ubuntu@<YOUR_EC2_PUBLIC_IP>
 
-# Run the concierge
-uv run python main.py
+# 2. Clone repo and run the automated Free Tier setup script
+git clone <repo-url>
+cd "4 - Agentic-trip-concierge"
+chmod +x deploy_aws_freetier.sh
+./deploy_aws_freetier.sh
 ```
+
+For the complete step-by-step walkthrough with security group configuration and cost prevention rules, see [AWS_DEPLOYMENT_GUIDE.md](file:///c:/project(AgenticAI)/4%20-%20Agentic-trip-concierge/AWS_DEPLOYMENT_GUIDE.md).

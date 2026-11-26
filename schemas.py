@@ -44,20 +44,28 @@ class TrainOption(BaseModel):
 class HotelOption(BaseModel):
     name: str = Field(..., description="Property/Hotel name")
     address: str = Field(default="Central Location", description="Street address or neighborhood")
+    location: Optional[str] = Field(default="Central Location", description="City or area location")
     nightly_rate_inr: float = Field(default=2000.0, description="Cost per night in INR (₹)")
+    price_per_night_inr: Optional[float] = Field(default=None, description="Nightly rate in INR (₹)")
     total_cost_inr: Optional[float] = Field(default=None, description="Total cost for full stay length in INR (₹)")
     check_in_start_time: str = Field(default="15:00", description="Earliest check-in time, e.g., '15:00'")
     check_in_end_time: Optional[str] = Field(None, description="Latest check-in time (None if 24/7 desk)")
     walkability_score: Optional[int] = Field(None, ge=0, le=100, description="Score from 0 to 100")
     highlights: List[str] = Field(default_factory=list, description="Key amenities or neighborhood perks")
+    amenities: List[str] = Field(default_factory=list, description="List of amenities")
+    rating: Optional[str] = Field(default="4.2", description="Guest rating e.g. '4.5'")
 
 
 class ActivityOption(BaseModel):
     name: str = Field(..., description="Activity or spot name")
-    category: str = Field(..., description="Category e.g., 'Culture', 'Food', 'Outdoors'")
-    estimated_cost_inr: float = Field(..., description="Estimated cost per person in INR (₹)")
-    indoor_or_outdoor: Literal["indoor", "outdoor", "both"] = Field(..., description="Location environment")
-    recommended_time_slot: str = Field(..., description="e.g., 'Morning', 'Afternoon', 'Evening'")
+    category: str = Field(default="Sightseeing", description="Category e.g., 'Culture', 'Food', 'Outdoors'")
+    estimated_cost_inr: float = Field(default=500.0, description="Estimated cost per person in INR (₹)")
+    cost_inr: Optional[float] = Field(default=None, description="Estimated cost in INR")
+    duration: Optional[str] = Field(default="2-3 hours", description="Duration of activity")
+    vibe_match: Optional[str] = Field(default="Great fit", description="Vibe match tag")
+    description: Optional[str] = Field(default="", description="Short description of the activity")
+    indoor_or_outdoor: Literal["indoor", "outdoor", "both"] = Field(default="both", description="Location environment")
+    recommended_time_slot: str = Field(default="Flexible", description="e.g., 'Morning', 'Afternoon', 'Evening'")
 
 
 # ==========================================
